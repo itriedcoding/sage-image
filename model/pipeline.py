@@ -1,5 +1,6 @@
 """Sage-T2I inference pipeline — real 1024x1024 generation with pos_embed interpolation."""
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 import numpy as np
 import math
@@ -45,7 +46,6 @@ class SageT2IPipeline:
         pe = pe.reshape(1, old_patches, old_patches, -1).permute(0, 3, 1, 2)
         pe = F.interpolate(pe, size=(new_patches, new_patches), mode="bicubic", align_corners=False)
         pe = pe.permute(0, 2, 3, 1).reshape(1, new_patches * new_patches, -1)
-        import torch.nn as nn
         self.dit._parameters["pos_embed"] = nn.Parameter(pe.to(self.dtype))
 
     @torch.no_grad()

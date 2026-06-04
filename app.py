@@ -65,11 +65,7 @@ def generate(prompt, guidance_scale, num_steps, output_res, seed):
     except Exception as e:
         traceback.print_exc(file=_sys.stderr)
         _sys.stderr.flush()
-        fallback = Image.new("RGB", (256, 256), color=128)
-        fb_tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-        fb_tmp.close()
-        fallback.save(fb_tmp.name)
-        return [{"image": fb_tmp.name, "caption": f"Error: {e}"}]
+        raise
 
 with gr.Blocks(title="Sage-T2I", css="footer {display:none !important}") as app:
     gr.Markdown("# Sage-T2I \u2014 Photorealistic Text-to-Image")

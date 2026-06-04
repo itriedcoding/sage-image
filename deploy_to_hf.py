@@ -15,7 +15,7 @@ IGNORE = [
     "*.pyc", "__pycache__/*", ".git/*", ".env",
     "training_data/*", "training_log.txt", "train.pid",
     "download_stl10.py", "run_training.bat", "launch_training.vbs",
-    "training/*", "checkpoints/*", ".space",
+    "training/*", "checkpoints/*",
     "deploy_to_hf.py", "predict.py", "cog.yaml",
     ".cogignore", ".github/*",
 ]
@@ -61,7 +61,7 @@ def deploy_space(api):
     except Exception:
         print("[OK] Creating new Space...")
         create_repo(repo_id=REPO_ID, repo_type="space", private=False,
-                    space_sdk="gradio", space_sdk_version="6.16.0",
+                    space_sdk="gradio", space_sdk_version="latest",
                     space_hardware="cpu-basic")
         print("[OK] Space created")
 

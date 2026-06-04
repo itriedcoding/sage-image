@@ -24,5 +24,5 @@ jobs:
         with:
           token: ${{ secrets.REPLICATE_CLI_AUTH_TOKEN }}
 
-      - name: Push to Replicate
-        run: cog push r8.im/itriedcoding/sage-image
+      - name: Push to Replicate (requires REPLICATE_CLI_AUTH_TOKEN with write access)
+        run: cog push r8.im/itriedcoding/sage-t2i

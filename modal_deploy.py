@@ -5,6 +5,7 @@ Requires: pip install modal && modal setup
 """
 import io, base64, os, sys, math, json
 from pathlib import Path
+from fastapi.middleware.cors import CORSMiddleware
 
 import modal
 

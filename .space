@@ -1,0 +1,3 @@
+space_sdk = "gradio"
+title = "Sage-T2I"
+emoji = "🎨"

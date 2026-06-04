@@ -7,4 +7,4 @@ train.pid
 *.bat
 *.vbs
 # sage-t2i-website (uncomment to exclude Vercel site)
-.space
+# .space — HF Space config, must be tracked

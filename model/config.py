@@ -5,12 +5,12 @@ from typing import Literal
 @dataclass
 class DiTConfig:
     in_channels: int = 4
-    hidden_size: int = 3072
-    num_layers: int = 24
-    num_heads: int = 24
+    hidden_size: int = 384
+    num_layers: int = 12
+    num_heads: int = 6
     mlp_ratio: float = 4.0
     patch_size: int = 2
-    image_size: int = 256
+    image_size: int = 128
     context_dim: int = 768
     num_params: int = 0
 

@@ -51,7 +51,6 @@ footer{text-align:center;color:#484f58;font-size:0.8rem;padding:20px;border-top:
 </head>
 <body>
 <div class="container">
-  <a class="back-link" href=".">&larr; Sage-T2I</a>
   <h1>Sage-T2I</h1>
   <p class="subtitle">Real Diffusion Transformer — generate images using the actual model. No simulations, no fakes, no mocks.</p>
   <div class="space-status" id="space-status"><span class="status-dot offline" id="status-dot"></span><span id="status-text">Checking API...</span></div>
@@ -93,7 +92,7 @@ footer{text-align:center;color:#484f58;font-size:0.8rem;padding:20px;border-top:
       </div>
     </div>
   </div>
-  <footer>Sage-T2I &mdash; Real Diffusion Transformer. MIT license. Built with PyTorch.</footer>
+  <footer>Sage-T2I &mdash; Real Diffusion Transformer. MIT license. Built with PyTorch. Inference via Modal GPU (T4).</footer>
 </div>
 
 <script>
@@ -160,7 +159,7 @@ async function checkStatus() {
         }
       }
     } catch(e) {
-      // try next
+      console.warn("Health check failed:", e);
     }
   }
   dot.className = "status-dot offline";
@@ -181,6 +180,7 @@ async function generate() {
   status.style.display = 'block';
   status.textContent = 'Sending request to API...';
   error.style.display = 'none';
+  error.textContent = '';
   gallery.innerHTML = '';
   placeholder.style.display = 'none';
   loading.style.display = 'block';
@@ -270,9 +270,6 @@ async function generate() {
       loading.style.display = 'none';
       if (resultData && resultData[0]) {
         const items = resultData[0];
-        if (items.length > 1) {
-          gallery.style.gridTemplateColumns = "repeat(" + Math.min(items.length, 2) + ", 1fr)";
-        }
         let html = "";
         for (const item of items) {
           const src = item.image || (item.data && item.data[0]);
