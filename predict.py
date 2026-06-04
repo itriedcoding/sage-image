@@ -1,5 +1,5 @@
 """Sage-T2I predictor for Replicate Cog deployment."""
-import os, sys
+import os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import torch
@@ -37,6 +37,6 @@ class Predictor(BasePredictor):
             output_size=int(output_size),
         )
         img = Image.fromarray(img_array)
-        out = Path("/tmp/output.png")
+        out = Path(tempfile.mktemp(suffix=".png"))
         img.save(str(out))
         return out
