@@ -1,0 +1,10 @@
+__pycache__
+*.pyc
+.env
+training_data
+training_log.txt
+train.pid
+*.bat
+*.vbs
+sage-t2i-website
+.space

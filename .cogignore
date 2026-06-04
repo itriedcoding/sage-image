@@ -1,0 +1,11 @@
+__pycache__
+*.pyc
+.git
+.env
+training_data
+training_log.txt
+train.pid
+*.bat
+*.vbs
+deploy_to_hf.py
+sage-t2i-website
