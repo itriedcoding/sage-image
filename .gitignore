@@ -6,5 +6,5 @@ training_log.txt
 train.pid
 *.bat
 *.vbs
-sage-t2i-website
+# sage-t2i-website (uncomment to exclude Vercel site)
 .space

@@ -1,86 +1,237 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sage-T2I — Diffusion Transformer</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #c9d1d9; line-height: 1.6; }
-        .container { max-width: 800px; margin: 0 auto; padding: 40px 20px; }
-        h1 { font-size: 2.5rem; background: linear-gradient(135deg, #58a6ff, #bc8cff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
-        .subtitle { color: #8b949e; font-size: 1.1rem; margin-bottom: 32px; }
-        .badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; background: #1f2937; color: #58a6ff; margin-right: 6px; margin-bottom: 6px; }
-        .section { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 24px; margin-bottom: 20px; }
-        .section h2 { font-size: 1.3rem; color: #f0f6fc; margin-bottom: 12px; }
-        .section p { color: #8b949e; margin-bottom: 12px; }
-        .btn { display: inline-block; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 0.9rem; margin-right: 8px; margin-bottom: 8px; }
-        .btn-primary { background: #238636; color: #fff; }
-        .btn-primary:hover { background: #2ea043; }
-        .btn-secondary { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
-        .btn-secondary:hover { background: #30363d; }
-        .btn-outline { background: transparent; color: #58a6ff; border: 1px solid #58a6ff; }
-        .btn-outline:hover { background: rgba(88,166,255,0.1); }
-        .links { margin-top: 16px; }
-        .model-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
-        .model-info div { background: #0d1117; border: 1px solid #21262d; border-radius: 6px; padding: 12px; text-align: center; }
-        .model-info .label { font-size: 0.75rem; color: #8b949e; text-transform: uppercase; }
-        .model-info .value { font-size: 1.1rem; color: #f0f6fc; font-weight: 600; margin-top: 4px; }
-        footer { text-align: center; color: #484f58; font-size: 0.85rem; margin-top: 40px; padding: 20px; border-top: 1px solid #21262d; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Sage-T2I — Real Diffusion Transformer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0d1117;color:#c9d1d9;line-height:1.6}
+.container{max-width:960px;margin:0 auto;padding:24px 20px}
+h1{font-size:2rem;background:linear-gradient(135deg,#58a6ff,#bc8cff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px}
+.subtitle{color:#8b949e;font-size:0.95rem;margin-bottom:24px}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+.col{flex:1;min-width:280px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:20px;margin-bottom:16px}
+.card h3{font-size:1rem;color:#f0f6fc;margin-bottom:12px}
+label{display:block;font-size:0.85rem;color:#8b949e;margin-bottom:4px;margin-top:10px}
+input,textarea,select{width:100%;padding:8px 12px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#c9d1d9;font-size:0.9rem;font-family:inherit}
+textarea{resize:vertical;min-height:70px}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#58a6ff}
+select{cursor:pointer}
+input[type=range]{padding:0;background:transparent;border:none;accent-color:#58a6ff}
+.param-row{display:flex;gap:12px;flex-wrap:wrap}
+.param-row>div{flex:1;min-width:120px}
+.btn{width:100%;padding:12px;border:none;border-radius:6px;font-size:1rem;font-weight:600;cursor:pointer;transition:background .2s}
+.btn-gen{background:#238636;color:#fff}
+.btn-gen:hover{background:#2ea043}
+.btn-gen:disabled{opacity:.5;cursor:not-allowed}
+#status{font-size:0.85rem;color:#8b949e;margin-top:8px;min-height:20px}
+#error{color:#f85149;font-size:0.85rem;margin-top:4px;display:none}
+#image-container{position:relative;min-height:300px;display:flex;align-items:center;justify-content:center;background:#0d1117;border:1px solid #30363d;border-radius:8px;overflow:hidden;margin-top:10px}
+#image-container img{max-width:100%;max-height:600px;display:none}
+#image-container .placeholder{color:#484f58;font-size:0.9rem;text-align:center;padding:20px}
+#image-container .loading{display:none;color:#58a6ff}
+.res-label{color:#8b949e;font-size:0.75rem;text-align:center;margin-top:4px}
+.badge{display:inline-block;padding:2px 10px;border-radius:10px;font-size:0.75rem;background:#1f2937;color:#58a6ff;margin-right:4px;margin-bottom:4px}
+.status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.status-dot.offline{background:#f85149}
+.status-dot.online{background:#3fb950}
+.status-dot.building{background:#d29922}
+.space-status{font-size:0.8rem;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.back-link{color:#8b949e;font-size:0.85rem;text-decoration:none;display:inline-block;margin-bottom:12px}
+.back-link:hover{color:#58a6ff}
+#gallery{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
+#gallery img{width:100%;border-radius:6px;border:1px solid #30363d}
+.api-notice{font-size:0.75rem;color:#484f58;margin-top:8px;text-align:center}
+.api-notice a{color:#58a6ff}
+footer{text-align:center;color:#484f58;font-size:0.8rem;padding:20px;border-top:1px solid #21262d;margin-top:24px}
+</style>
 </head>
 <body>
-    <div class="container">
-        <h1>Sage-T2I</h1>
-        <p class="subtitle">Real Diffusion Transformer — photorealistic text-to-image generation from scratch</p>
+<div class="container">
+  <a class="back-link" href=".">&larr; Sage-T2I</a>
+  <h1>Sage-T2I</h1>
+  <p class="subtitle">Real Diffusion Transformer — generate images using the actual model. No simulations, no fakes, no mocks.</p>
+  <div class="space-status" id="space-status"><span class="status-dot offline" id="status-dot"></span><span id="status-text">Checking API...</span></div>
 
-        <div>
-            <span class="badge">DiT</span>
-            <span class="badge">43M params</span>
-            <span class="badge">1024x1024</span>
-            <span class="badge">PyTorch</span>
+  <div class="row">
+    <div class="col">
+      <div class="card">
+        <h3>Prompt</h3>
+        <textarea id="prompt" placeholder="a photorealistic cat sitting on a couch, studio lighting...">a photorealistic cat, studio lighting</textarea>
+        <div class="param-row">
+          <div><label>Guidance</label><input type="range" id="guidance" min="1" max="15" value="5" step="0.5"><span id="guidance-val" style="font-size:0.8rem;color:#8b949e">5.0</span></div>
+          <div><label>Steps</label><input type="range" id="steps" min="10" max="100" value="50" step="5"><span id="steps-val" style="font-size:0.8rem;color:#8b949e">50</span></div>
         </div>
-
-        <div class="section">
-            <h2>Model</h2>
-            <p>Sage-T2I is a Diffusion Transformer (DiT) trained from scratch on STL-10. It generates 1024x1024 images via pos_embed interpolation and supports 4K LANCZOS upscale.</p>
-            <div class="model-info">
-                <div><div class="label">Parameters</div><div class="value">43M</div></div>
-                <div><div class="label">Architecture</div><div class="value">DiT</div></div>
-                <div><div class="label">Hidden Size</div><div class="value">384</div></div>
-                <div><div class="label">Layers</div><div class="value">12</div></div>
-                <div><div class="label">Heads</div><div class="value">6</div></div>
-                <div><div class="label">Patch Size</div><div class="value">2</div></div>
-            </div>
+        <div class="param-row">
+          <div><label>Resolution</label><select id="res"><option value="256">256x256</option><option value="512">512x512</option><option value="1024" selected>1024x1024</option></select></div>
+          <div><label>Seed (-1 random)</label><input type="number" id="seed" value="-1" min="-1"></div>
         </div>
-
-        <div class="section">
-            <h2>Try It</h2>
-            <p>Run the model live or download the weights to use locally.</p>
-            <div class="links">
-                <a class="btn btn-primary" href="https://huggingface.co/itriedcoding/sage-t2i">HF Model Hub</a>
-                <a class="btn btn-secondary" href="https://sagellm.vercel.app">Vercel Demo</a>
-                <a class="btn btn-outline" href="https://github.com/itriedcoding/sage-image/releases/tag/v1.0.0">Download Checkpoint</a>
-            </div>
-        </div>
-
-        <div class="section">
-            <h2>Quick Start</h2>
-            <pre style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:16px;overflow-x:auto;font-size:0.85rem;color:#8b949e;">from model.pipeline import SageT2IPipeline
-
-pipe = SageT2IPipeline(
-    model_path="checkpoints/dit_best.pt",
-    device="cuda",
-    dtype=torch.float16,
-)
-img = pipe("a photorealistic cat, studio lighting",
-           num_steps=50, cfg_scale=5.0)
-Image.fromarray(img).save("output.png")</pre>
-        </div>
-
-        <footer>
-            Sage-T2I &mdash; Open source. MIT license. Built with PyTorch.
-        </footer>
+        <button class="btn btn-gen" id="gen-btn" onclick="generate()">Generate</button>
+        <div id="status" style="display:none"></div>
+        <div id="error"></div>
+      </div>
+      <div class="api-notice">
+        Powered by the real model at <a href="https://huggingface.co/spaces/itriedcoding/sage-t2i" target="_blank" rel="noopener">HF Space</a>.
+        Every pixel comes from the diffusion process.
+      </div>
     </div>
+    <div class="col">
+      <div class="card">
+        <h3>Output</h3>
+        <div id="image-container">
+          <div class="placeholder" id="placeholder">Enter a prompt and click Generate</div>
+          <div class="loading" id="loading">Generating...</div>
+          <div id="gallery"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>Sage-T2I &mdash; Real Diffusion Transformer. MIT license. Built with PyTorch.</footer>
+</div>
+
+<script>
+const SPACE_URL = "https://itriedcoding-sage-t2i.hf.space";
+
+document.getElementById('guidance').addEventListener('input', function() {
+  document.getElementById('guidance-val').textContent = parseFloat(this.value).toFixed(1);
+});
+document.getElementById('steps').addEventListener('input', function() {
+  document.getElementById('steps-val').textContent = this.value;
+});
+
+async function checkStatus() {
+  const dot = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+  try {
+    const resp = await fetch(SPACE_URL + "/gradio_api/call/generate", {method:"POST",headers:{"Content-Type":"application/json"},body:'{"data":["test",5,10,256,-1]}'});
+    if (resp.ok) {
+      dot.className = "status-dot online";
+      text.textContent = "API online — model ready";
+    } else if (resp.status === 503) {
+      dot.className = "status-dot building";
+      text.textContent = "Space is building... (wait ~2 min)";
+    } else {
+      dot.className = "status-dot building";
+      text.textContent = "API loading... (status: " + resp.status + ")";
+    }
+  } catch(e) {
+    dot.className = "status-dot building";
+    text.textContent = "API not reachable yet (building may take ~2 min)";
+  }
+}
+checkStatus();
+setInterval(checkStatus, 30000);
+
+async function generate() {
+  const btn = document.getElementById('gen-btn');
+  const status = document.getElementById('status');
+  const error = document.getElementById('error');
+  const gallery = document.getElementById('gallery');
+  const placeholder = document.getElementById('placeholder');
+  const loading = document.getElementById('loading');
+
+  btn.disabled = true;
+  status.style.display = 'block';
+  status.textContent = 'Sending request to the real model...';
+  error.style.display = 'none';
+  gallery.innerHTML = '';
+  placeholder.style.display = 'none';
+  loading.style.display = 'block';
+
+  const prompt = document.getElementById('prompt').value || ' ';
+  const guidance = parseFloat(document.getElementById('guidance').value);
+  const steps = parseInt(document.getElementById('steps').value);
+  const res = parseInt(document.getElementById('res').value);
+  const seed = parseInt(document.getElementById('seed').value);
+
+  try {
+    const resp = await fetch(SPACE_URL + "/gradio_api/call/generate", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({data: [prompt, guidance, steps, res, seed]})
+    });
+    if (!resp.ok) {
+      throw new Error("API returned " + resp.status + (resp.status === 503 ? " (Space still building)" : ""));
+    }
+    const {event_id} = await resp.json();
+    status.textContent = 'Generating (step 1/' + steps + ')...';
+
+    const sseUrl = SPACE_URL + "/gradio_api/call/generate/" + event_id;
+    const sseResp = await fetch(sseUrl);
+    if (!sseResp.ok) throw new Error("SSE error: " + sseResp.status);
+    const reader = sseResp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let resultData = null;
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          try {
+            const parsed = JSON.parse(line.slice(6));
+            if (parsed.status === "generating" && parsed.output && parsed.output.data) {
+              const progress = parsed.output.data[0] || "";
+              const match = progress.match(/step (\d+)/i);
+              if (match) status.textContent = 'Generating (step ' + match[1] + '/' + steps + ')...';
+            }
+            if (parsed.status === "complete" && parsed.output && parsed.output.data) {
+              resultData = parsed.output.data;
+            }
+            if (parsed.status === "error" || parsed.status === "failed") {
+              throw new Error(parsed.error || "Generation failed");
+            }
+          } catch(e) {
+            if (e.message !== "Generation failed") {
+              // non-fatal JSON parse error on partial line
+            }
+          }
+        }
+      }
+    }
+
+    loading.style.display = 'none';
+    if (resultData && resultData[0]) {
+      const items = resultData[0];
+      if (items.length > 1) {
+        gallery.style.gridTemplateColumns = "repeat(" + Math.min(items.length, 2) + ", 1fr)";
+      }
+      let html = "";
+      for (const item of items) {
+        const src = item.image || (item.data && item.data[0]);
+        const cap = item.caption || "";
+        if (src) {
+          if (src.startsWith("file=")) {
+            html += '<div><a href="' + SPACE_URL + '/file=' + src.slice(5) + '" target="_blank"><img src="' + SPACE_URL + '/file=' + src.slice(5) + '" alt="' + cap + '"></a><div class="res-label">' + cap + '</div></div>';
+          } else {
+            html += '<div><img src="' + src + '" alt="' + cap + '"><div class="res-label">' + cap + '</div></div>';
+          }
+        }
+      }
+      gallery.innerHTML = html;
+      status.textContent = 'Generated successfully. Real diffusion — no simulations.';
+    } else {
+      placeholder.style.display = 'block';
+      placeholder.textContent = 'No output received from the model.';
+      status.textContent = '';
+    }
+  } catch(e) {
+    loading.style.display = 'none';
+    placeholder.style.display = 'block';
+    placeholder.textContent = 'Generation failed';
+    error.style.display = 'block';
+    error.textContent = 'Error: ' + e.message + '. The HF Space may still be building. Check back in a few minutes.';
+    status.textContent = '';
+    console.error(e);
+  }
+  btn.disabled = false;
+}
+</script>
 </body>
 </html>
