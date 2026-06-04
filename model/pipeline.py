@@ -34,16 +34,19 @@ class SageT2IPipeline:
     def _interpolate_pos_embed(self, new_latent_size):
         """Interpolate positional embeddings to support higher/lower resolution generation."""
         old_size = self.base_latent_size
+        old_patches = old_size // self.dit.patch_size
+        new_patches = new_latent_size // self.dit.patch_size
         if new_latent_size == old_size:
             self.dit.pos_embed.data.copy_(self.base_pos_embed)
             return
-        old_patches = old_size // self.dit.patch_size
-        new_patches = new_latent_size // self.dit.patch_size
-        pe = self.base_pos_embed.float()  # (1, N, D)
-        pe = pe.reshape(1, old_patches, old_patches, -1).permute(0, 3, 1, 2)  # (1, D, H, W)
+        if self.dit.pos_embed.shape[1] == new_patches * new_patches:
+            return
+        pe = self.base_pos_embed.float()
+        pe = pe.reshape(1, old_patches, old_patches, -1).permute(0, 3, 1, 2)
         pe = F.interpolate(pe, size=(new_patches, new_patches), mode="bicubic", align_corners=False)
         pe = pe.permute(0, 2, 3, 1).reshape(1, new_patches * new_patches, -1)
-        self.dit.pos_embed.data.copy_(pe.to(self.dtype))
+        import torch.nn as nn
+        self.dit._parameters["pos_embed"] = nn.Parameter(pe.to(self.dtype))
 
     @torch.no_grad()
     def __call__(self, prompt, num_steps=50, cfg_scale=4.0, seed=None,
@@ -61,8 +64,9 @@ class SageT2IPipeline:
         latents = torch.randn(1, self.config.in_channels, latent_size, latent_size,
                               device=self.device, dtype=self.dtype)
 
-        timesteps = torch.linspace(1.0, 0.0, num_steps, device=self.device)
+        timesteps = torch.linspace(1.0, 0.0, num_steps, device=self.device, dtype=self.dtype)
         dt = 1.0 / num_steps
+        text_emb = text_emb.to(dtype=self.dtype)
 
         for i, t in enumerate(timesteps):
             t_batch = t.expand(1)

@@ -43,8 +43,9 @@ input[type=range]{padding:0;background:transparent;border:none;accent-color:#58a
 .back-link:hover{color:#58a6ff}
 #gallery{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
 #gallery img{width:100%;border-radius:6px;border:1px solid #30363d}
-.api-notice{font-size:0.75rem;color:#484f58;margin-top:8px;text-align:center}
+    .api-notice{font-size:0.75rem;color:#484f58;margin-top:8px;text-align:center}
 .api-notice a{color:#58a6ff}
+.api-notice select{background:#0d1117;color:#8b949e;border:1px solid #30363d;border-radius:4px;font-size:0.75rem;padding:2px 4px;margin:0 4px}
 footer{text-align:center;color:#484f58;font-size:0.8rem;padding:20px;border-top:1px solid #21262d;margin-top:24px}
 </style>
 </head>
@@ -73,8 +74,12 @@ footer{text-align:center;color:#484f58;font-size:0.8rem;padding:20px;border-top:
         <div id="error"></div>
       </div>
       <div class="api-notice">
-        Powered by the real model at <a href="https://huggingface.co/spaces/itriedcoding/sage-t2i" target="_blank" rel="noopener">HF Space</a>.
-        Every pixel comes from the diffusion process.
+        Powered by <select id="backend-select" onchange="switchBackend()">
+          <option value="auto">Auto</option>
+          <option value="modal">Modal GPU</option>
+          <option value="gradio">HF Space</option>
+        </select>
+        &mdash; real diffusion, every pixel.
       </div>
     </div>
     <div class="col">
@@ -92,7 +97,22 @@ footer{text-align:center;color:#484f58;font-size:0.8rem;padding:20px;border-top:
 </div>
 
 <script>
-const SPACE_URL = "https://itriedcoding-sage-t2i.hf.space";
+// --- Backend Configuration ---
+// Auto-detect: ?backend=modal&api=<url> or ?backend=gradio&space=<url>
+// Modal endpoint: expects POST /generate -> {images: [{image: "data:image/png;base64,...", caption: "..."}]}
+// Gradio endpoint: expects POST /gradio_api/call/generate + SSE streaming
+
+const CONFIG = {
+  modal: {
+    url: new URLSearchParams(location.search).get("api") || "https://itriedcoding--generate.modal.run",
+  },
+  gradio: {
+    space: new URLSearchParams(location.search).get("space") || "https://itriedcoding-sage-t2i.hf.space",
+  }
+};
+let activeBackend = new URLSearchParams(location.search).get("backend") || "auto";
+
+document.getElementById('backend-select').value = activeBackend;
 
 document.getElementById('guidance').addEventListener('input', function() {
   document.getElementById('guidance-val').textContent = parseFloat(this.value).toFixed(1);
@@ -101,28 +121,53 @@ document.getElementById('steps').addEventListener('input', function() {
   document.getElementById('steps-val').textContent = this.value;
 });
 
+async function switchBackend() {
+  activeBackend = document.getElementById('backend-select').value;
+  checkStatus();
+}
+
 async function checkStatus() {
   const dot = document.getElementById('status-dot');
   const text = document.getElementById('status-text');
-  try {
-    const resp = await fetch(SPACE_URL + "/gradio_api/call/generate", {method:"POST",headers:{"Content-Type":"application/json"},body:'{"data":["test",5,10,256,-1]}'});
-    if (resp.ok) {
-      dot.className = "status-dot online";
-      text.textContent = "API online — model ready";
-    } else if (resp.status === 503) {
-      dot.className = "status-dot building";
-      text.textContent = "Space is building... (wait ~2 min)";
-    } else {
-      dot.className = "status-dot building";
-      text.textContent = "API loading... (status: " + resp.status + ")";
+  const sel = document.getElementById('backend-select');
+
+  // Try modal first if auto
+  const tryOrder = activeBackend === "auto" ? ["modal", "gradio"] : [activeBackend];
+
+  for (const backend of tryOrder) {
+    try {
+      if (backend === "modal") {
+        const resp = await fetch(CONFIG.modal.url.replace(/\/+$/, "") + "/health");
+        if (resp.ok) {
+          dot.className = "status-dot online";
+          text.textContent = "Modal GPU — online";
+          sel.value = "modal";
+          activeBackend = "modal";
+          return;
+        }
+      } else {
+        const resp = await fetch(CONFIG.gradio.space + "/gradio_api/call/generate", {method:"POST",headers:{"Content-Type":"application/json"},body:'{"data":["test",5,10,256,-1]}'});
+        if (resp.ok) {
+          dot.className = "status-dot online";
+          text.textContent = "HF Space — online";
+          sel.value = "gradio";
+          activeBackend = "gradio";
+          return;
+        } else if (resp.status === 503) {
+          dot.className = "status-dot building";
+          text.textContent = (tryOrder.length > 1 ? "HF Space: " : "") + "building... (wait ~2 min)";
+          return;
+        }
+      }
+    } catch(e) {
+      // try next
     }
-  } catch(e) {
-    dot.className = "status-dot building";
-    text.textContent = "API not reachable yet (building may take ~2 min)";
   }
+  dot.className = "status-dot offline";
+  text.textContent = "No API reachable — deploy with `modal deploy modal_deploy.py`";
 }
 checkStatus();
-setInterval(checkStatus, 30000);
+setInterval(checkStatus, 60000);
 
 async function generate() {
   const btn = document.getElementById('gen-btn');
@@ -134,7 +179,7 @@ async function generate() {
 
   btn.disabled = true;
   status.style.display = 'block';
-  status.textContent = 'Sending request to the real model...';
+  status.textContent = 'Sending request to API...';
   error.style.display = 'none';
   gallery.innerHTML = '';
   placeholder.style.display = 'none';
@@ -147,88 +192,111 @@ async function generate() {
   const seed = parseInt(document.getElementById('seed').value);
 
   try {
-    const resp = await fetch(SPACE_URL + "/gradio_api/call/generate", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({data: [prompt, guidance, steps, res, seed]})
-    });
-    if (!resp.ok) {
-      throw new Error("API returned " + resp.status + (resp.status === 503 ? " (Space still building)" : ""));
-    }
-    const {event_id} = await resp.json();
-    status.textContent = 'Generating (step 1/' + steps + ')...';
+    if (activeBackend === "modal") {
+      // Direct API — single POST
+      const resp = await fetch(CONFIG.modal.url.replace(/\/+$/, "") + "/generate", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          prompt: prompt,
+          guidance_scale: guidance,
+          num_steps: steps,
+          output_res: res,
+          seed: seed
+        })
+      });
+      if (!resp.ok) throw new Error("API error: " + resp.status);
+      const data = await resp.json();
 
-    const sseUrl = SPACE_URL + "/gradio_api/call/generate/" + event_id;
-    const sseResp = await fetch(sseUrl);
-    if (!sseResp.ok) throw new Error("SSE error: " + sseResp.status);
-    const reader = sseResp.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let resultData = null;
-
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, {stream: true});
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-      for (const line of lines) {
-        if (line.startsWith("data: ")) {
-          try {
-            const parsed = JSON.parse(line.slice(6));
-            if (parsed.status === "generating" && parsed.output && parsed.output.data) {
-              const progress = parsed.output.data[0] || "";
-              const match = progress.match(/step (\d+)/i);
-              if (match) status.textContent = 'Generating (step ' + match[1] + '/' + steps + ')...';
-            }
-            if (parsed.status === "complete" && parsed.output && parsed.output.data) {
-              resultData = parsed.output.data;
-            }
-            if (parsed.status === "error" || parsed.status === "failed") {
-              throw new Error(parsed.error || "Generation failed");
-            }
-          } catch(e) {
-            if (e.message !== "Generation failed") {
-              // non-fatal JSON parse error on partial line
-            }
-          }
+      loading.style.display = 'none';
+      if (data.images && data.images.length > 0) {
+        let html = "";
+        for (const img of data.images) {
+          html += '<div><img src="' + img.image + '" alt="' + (img.caption||'') + '"><div class="res-label">' + (img.caption||'') + '</div></div>';
         }
-      }
-    }
-
-    loading.style.display = 'none';
-    if (resultData && resultData[0]) {
-      const items = resultData[0];
-      if (items.length > 1) {
-        gallery.style.gridTemplateColumns = "repeat(" + Math.min(items.length, 2) + ", 1fr)";
-      }
-      let html = "";
-      for (const item of items) {
-        const src = item.image || (item.data && item.data[0]);
-        const cap = item.caption || "";
-        if (src) {
-          if (src.startsWith("file=")) {
-            html += '<div><a href="' + SPACE_URL + '/file=' + src.slice(5) + '" target="_blank"><img src="' + SPACE_URL + '/file=' + src.slice(5) + '" alt="' + cap + '"></a><div class="res-label">' + cap + '</div></div>';
-          } else {
-            html += '<div><img src="' + src + '" alt="' + cap + '"><div class="res-label">' + cap + '</div></div>';
-          }
+        gallery.innerHTML = html;
+        if (data.images.length > 1) {
+          gallery.style.gridTemplateColumns = "repeat(" + Math.min(data.images.length, 2) + ", 1fr)";
         }
+        status.textContent = 'Generated via Modal GPU — real diffusion.';
+      } else {
+        placeholder.style.display = 'block';
+        placeholder.textContent = 'No output received.';
       }
-      gallery.innerHTML = html;
-      status.textContent = 'Generated successfully. Real diffusion — no simulations.';
     } else {
-      placeholder.style.display = 'block';
-      placeholder.textContent = 'No output received from the model.';
-      status.textContent = '';
+      // Gradio SSE backend
+      const resp = await fetch(CONFIG.gradio.space + "/gradio_api/call/generate", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({data: [prompt, guidance, steps, res, seed]})
+      });
+      if (!resp.ok) throw new Error("API returned " + resp.status + (resp.status === 503 ? " (Space building)" : ""));
+      const {event_id} = await resp.json();
+      status.textContent = 'Generating (step 1/' + steps + ')...';
+
+      const sseResp = await fetch(CONFIG.gradio.space + "/gradio_api/call/generate/" + event_id);
+      if (!sseResp.ok) throw new Error("SSE error: " + sseResp.status);
+      const reader = sseResp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "", resultData = null;
+
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, {stream: true});
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try {
+              const parsed = JSON.parse(line.slice(6));
+              if (parsed.status === "generating" && parsed.output && parsed.output.data) {
+                const match = String(parsed.output.data[0] || "").match(/step (\d+)/i);
+                if (match) status.textContent = 'Generating (step ' + match[1] + '/' + steps + ')...';
+              }
+              if (parsed.status === "complete" && parsed.output && parsed.output.data) {
+                resultData = parsed.output.data;
+              }
+              if (parsed.status === "error" || parsed.status === "failed") {
+                throw new Error(parsed.error || "Generation failed");
+              }
+            } catch(e) {
+              if (e.message === "Generation failed") throw e;
+            }
+          }
+        }
+      }
+
+      loading.style.display = 'none';
+      if (resultData && resultData[0]) {
+        const items = resultData[0];
+        if (items.length > 1) {
+          gallery.style.gridTemplateColumns = "repeat(" + Math.min(items.length, 2) + ", 1fr)";
+        }
+        let html = "";
+        for (const item of items) {
+          const src = item.image || (item.data && item.data[0]);
+          const cap = item.caption || "";
+          if (src) {
+            const url = src.startsWith("file=") ? CONFIG.gradio.space + "/file=" + src.slice(5) : src;
+            html += '<div><img src="' + url + '" alt="' + cap + '"><div class="res-label">' + cap + '</div></div>';
+          }
+        }
+        gallery.innerHTML = html;
+        status.textContent = 'Generated via HF Space — real diffusion.';
+      } else {
+        placeholder.style.display = 'block';
+        placeholder.textContent = 'No output received.';
+        status.textContent = '';
+      }
     }
   } catch(e) {
     loading.style.display = 'none';
     placeholder.style.display = 'block';
     placeholder.textContent = 'Generation failed';
     error.style.display = 'block';
-    error.textContent = 'Error: ' + e.message + '. The HF Space may still be building. Check back in a few minutes.';
+    error.textContent = 'Error: ' + e.message;
     status.textContent = '';
-    console.error(e);
   }
   btn.disabled = false;
 }
